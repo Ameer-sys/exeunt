@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exeunt: twelve ways to leave a meeting</title>
+<meta name="description" content="A Chrome extension that lets you leave a video call with a hand sign. Twelve original exits, tracked on your own computer.">
+<meta property="og:title" content="Exeunt: twelve ways to leave a meeting"><meta property="og:description" content="Hold up a hand sign, vanish from the call. Try it with your camera."><meta property="og:image" content="https://ameer-sys.github.io/exeunt/preview.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--green:#00744a;--deep:#00402a;--ink:#0f1f18;--mute:#4c6057;--page:#edf3ef;--amber:#ffc22e}
+*{box-sizing:border-box}[hidden]{display:none!important}html{scroll-behavior:smooth}body{margin:0;background:var(--page);color:var(--ink);font:400 17px/1.55 Overpass,"Segoe UI",system-ui,sans-serif}
+button,a.btn{font:inherit;font-weight:600;color:inherit;border:0;cursor:pointer;text-decoration:none}:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.top{background:var(--green);color:#fff}.wrap{max-width:1360px;margin:0 auto;padding-inline:24px}
+.sign{display:flex;align-items:center;gap:16px;padding-block:18px}.sign img{width:52px;height:52px;border-radius:9px}.sign b{font-weight:900;font-size:clamp(30px,4.6vw,50px);line-height:1;letter-spacing:.01em;padding-top:.12em}.sign p{margin:0 0 0 auto;max-width:25em;text-align:right;line-height:1.4}
+.play{background:var(--deep);color:#fff;padding-block:24px 28px}.play .wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+.stage{position:relative;background:#07130e;border-radius:12px;overflow:hidden;aspect-ratio:16/9}.stage canvas{width:100%;height:100%;display:block;object-fit:cover}.stage.mirror canvas{transform:scaleX(-1)}
+.tag{position:absolute;left:14px;bottom:14px;background:#07130ecc;padding:7px 12px 5px;border-radius:7px;font-weight:600;max-width:calc(100% - 28px)}.tag:empty{display:none}
+.ring{position:absolute;right:14px;bottom:14px;width:74px;height:74px;border-radius:50%;background:conic-gradient(var(--amber) calc(var(--p)*360deg),#ffffff2e 0);display:grid;place-items:center;opacity:0;transition:opacity .15s}.ring.on{opacity:1}.ring span{width:60px;height:60px;border-radius:50%;background:#07130e;display:grid;place-items:center}.ring svg{width:44px;height:44px}
+.count{position:absolute;inset:0;display:grid;place-items:center;font-weight:900;font-size:clamp(28px,6vw,72px);background:#07130e99;text-align:center;line-height:1.1;padding:20px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}.bar button{background:#ffffff1c;padding:11px 16px 9px;border-radius:8px}.bar button:hover{background:#ffffff30}.bar .main{background:#fff;color:var(--deep)}.bar .main:hover{background:#dff3e8}.bar button[aria-pressed=true]{background:var(--amber);color:#2b1d00}
+.rail{display:grid;gap:5px}.rail button{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:center;text-align:left;padding:5px 10px;border-radius:8px;background:#ffffff0f;line-height:1.25;min-height:52px}.rail button:hover{background:#ffffff26}.rail button.on{background:var(--amber);color:#2b1d00}.rail svg{width:42px;height:42px}.rail small{display:block;font-weight:400;font-size:14px;opacity:.82}
+.how{display:grid;grid-template-columns:1.1fr 1fr;gap:28px 64px;padding-block:64px 56px}h1,h2{font-weight:900;line-height:1.08;margin:0 0 16px;text-wrap:balance}h1{font-size:clamp(32px,4.4vw,54px)}h2{font-size:27px}p{margin:0 0 14px;max-width:60ch}ol{margin:0;padding-left:1.25em}li{margin-bottom:9px;padding-left:4px}
+.btn{display:inline-block;background:var(--green);color:#fff!important;padding:14px 22px 11px;border-radius:9px;margin:6px 10px 0 0}.btn:hover{background:#005c3b}.btn.alt{background:none;color:var(--green)!important;box-shadow:inset 0 0 0 2px var(--green)}
+code{font-size:.92em;background:#dbe7e0;padding:.12em .4em;border-radius:4px}.facts{background:#fff;padding-block:52px}.facts .wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:40px}.facts p{color:var(--mute)}
+footer{padding-block:28px 40px;color:var(--mute);font-size:15px}footer a{color:var(--green)}
+@media(max-width:980px){.play .wrap{grid-template-columns:minmax(0,1fr)}.rail{grid-template-columns:1fr 1fr}.how,.facts .wrap{grid-template-columns:1fr}.sign p{display:none}}
+@media(max-width:520px){.wrap{padding-inline:16px}.rail button{grid-template-columns:34px 1fr;gap:8px;padding:5px 7px;font-size:15px}.rail svg{width:34px;height:34px}.rail small{font-size:12.5px}.ring{width:56px;height:56px}.ring span{width:44px;height:44px}.ring svg{width:34px;height:34px}.tag{font-size:14px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head><body>
+<header class="top"><div class="wrap sign"><img src="icon.png" alt=""><b>EXEUNT</b><p>Stage direction. They all leave.</p></div></header>
+<section class="play" aria-label="Try the exits"><div class="wrap">
+ <div><div class="stage" id="stage"><canvas id="view" width="1280" height="720" role="img" aria-label="Live preview"></canvas><div class="tag" id="tag" role="status"></div><div class="ring" id="ring"><span></span></div><div class="count" id="count" hidden></div></div>
+ <div class="bar"><button class="main" id="cam">Use my camera</button><button id="empty" hidden>Learn my empty room</button><button id="enter">Make an entrance</button><button id="snd" aria-pressed="true">Sound on</button><button id="rec">Record a clip</button></div></div>
+ <div class="rail" id="rail"></div>
+</div></section>
+<main class="wrap how"><div><h1>Leave the meeting. Properly.</h1><p>Exeunt is a Chrome extension. In a video call you press Arm, hold a hand sign for a second, and everyone watches you turn to ink, fold into a crane or get taken by the tide. Then it hangs up for you.</p>
+<p><a class="btn" href="exeunt-extension.zip" download>Download the extension</a><a class="btn alt" href="https://github.com/Ameer-sys/exeunt">Read the code</a></p></div>
+<div><h2>Install it</h2><ol><li>Download the zip and unpack it somewhere you will keep it.</li><li>Open <code>chrome://extensions</code> and turn on Developer mode.</li><li>Choose Load unpacked and pick the <code>extension</code> folder.</li><li>Join a Google Meet with your camera on. The green Exeunt panel appears top left.</li></ol></div></main>
+<section class="facts"><div class="wrap"><div><h2>Nothing is uploaded</h2><p>Hand and body tracking run on your own computer, in the browser. The models ship inside the extension, so it works without calling any server.</p></div><div><h2>No accidental exits</h2><p>Signs do nothing until you press Arm. You then have to hold one steady for most of a second, and it disarms itself after 45 seconds.</p></div><div><h2>Every exit is an entrance</h2><p>Each power also runs backwards. Shift-click one in the panel to arrive in the call with it, or turn off Hang up after to vanish and come back.</p></div></div></section>
+<footer class="wrap">Built by <a href="https://github.com/Ameer-sys">Ishaq (Ameer) Nasiru</a>. The idea of leaving a call with a superpower comes from a <a href="https://www.instagram.com/reel/DhXn3MwsPse/">reel by rajhere.in</a>; the powers, code and artwork here are original. Tracking by MediaPipe (Apache 2.0).</footer>
+<script src="extension/engine.js"></script>
+<script type="module">
+import { Understudy } from './understudy.js';
+const { POWERS, Engine, Hold, readSign, sound, glyphSVG } = Exeunt, $ = id => document.getElementById(id);
+const stage = $('stage'), tag = $('tag'), ring = $('ring'), stand = new Understudy(), hold = new Hold(750);
+let eng, mode = 'stand', video, vision, sfx = true, k = -1, goneAt = 0, cue = null, emptyUntil = 0, lastV = -1, entering = false;
+try { eng = new Engine($('view')); } catch (e) { tag.textContent = 'This page needs WebGL2, which this browser does not offer.'; throw e; }
+const blank = new Uint8Array(16), room = () => { eng.frame(stand.room, 1280, 720, { data: blank, w: 4, h: 4 }); eng.learn(true); };
+room(); tag.textContent = 'This is the understudy. Pick a sign, or use your camera.';
+const cards = POWERS.map((p, i) => { const b = document.createElement('button'), t = document.createElement('span'), s = document.createElement('small'); t.textContent = p.name; s.textContent = p.how; t.append(s); b.append(glyphSVG(p.sign), t); b.onclick = () => go(i, null, entering); $('rail').append(b); return b; });
+const mark = i => cards.forEach((c, j) => c.classList.toggle('on', i === j));
+function go(i, at, enter) {
+  if (eng.phase === 'leaving' || eng.phase === 'entering' || cue) return; if (eng.phase === 'gone') { eng.reset(); goneAt = 0; }
+  k = i; mark(i); setEnter(false); stage.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  if (enter) { eng.enter(i, performance.now()); say(i, true); }
+  else if (mode === 'stand') { stand.sign = POWERS[i].sign; cue = performance.now(); }
+  else { eng.exit(i, at, performance.now()); say(i); }
+}
+function say(i, back) { tag.textContent = back ? `${POWERS[i].name}, in reverse.` : `${POWERS[i].name}. ${POWERS[i].line}.`; if (sfx) sound(i, back); }
+function setEnter(v) { entering = v; $('enter').setAttribute('aria-pressed', v); if (v) tag.textContent = 'Pick a sign to arrive with.'; }
+$('enter').onclick = () => setEnter(!entering);
+$('snd').onclick = e => { sfx = !sfx; e.target.textContent = sfx ? 'Sound on' : 'Sound off'; e.target.setAttribute('aria-pressed', sfx); };
+$('cam').onclick = async () => {
+  const b = $('cam');
+  if (mode === 'cam') { video.srcObject.getTracks().forEach(t => t.stop()); mode = 'stand'; stage.classList.remove('mirror'); eng.reset(); eng.w = 0; room(); b.textContent = 'Use my camera'; $('empty').hidden = true; ring.classList.remove('on'); tag.textContent = 'Back to the understudy.'; return; }
+  b.disabled = true; b.textContent = 'Starting camera'; let s;
+  try {
+    s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' } });
+    b.textContent = 'Loading hand tracking'; vision ||= await new (await import('./extension/vision.js')).Vision().load();
+    video ||= Object.assign(document.createElement('video'), { muted: true, playsInline: true }); video.srcObject = s; await video.play();
+    eng.reset(); eng.w = 0; goneAt = 0; cue = null; stand.raise = 0; hold.clear(); mark(-1); mode = 'cam'; stage.classList.add('mirror'); $('empty').hidden = false; b.textContent = 'Stop camera'; tag.textContent = 'Hold a sign for about a second.';
+  } catch (e) { s?.getTracks().forEach(t => t.stop()); b.textContent = 'Use my camera'; tag.textContent = e.name === 'NotAllowedError' ? 'Camera access is blocked. Allow it in the address bar, then try again.' : e.name === 'NotFoundError' ? 'No camera found on this device.' : 'The camera could not start: ' + e.message; }
+  b.disabled = false;
+};
+$('empty').onclick = () => { let n = 4; const c = $('count'), t = () => { if (n) { c.hidden = false; c.textContent = `Step out of frame: ${n--}`; setTimeout(t, 1000); } else { c.hidden = true; emptyUntil = performance.now() + 900; tag.textContent = 'Learning the empty room.'; setTimeout(() => { tag.textContent = 'Got it. Come back in and hold a sign.'; }, 1000); } }; t(); };
+let mr;
+$('rec').onclick = () => {
+  if (mr?.state === 'recording') return mr.stop(); if (!window.MediaRecorder) { tag.textContent = 'This browser cannot record.'; return; }
+  const type = ['video/mp4;codecs=avc1.640028', 'video/webm;codecs=vp9', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '', bits = [], out = Object.assign(document.createElement('canvas'), { width: eng.w, height: eng.h }), x = out.getContext('2d');
+  let on = true; const flip = mode === 'cam'; (function copy() { if (!on) return; x.setTransform(flip ? -1 : 1, 0, 0, 1, flip ? out.width : 0, 0); x.drawImage(eng.canvas, 0, 0, out.width, out.height); requestAnimationFrame(copy); })();
+  mr = new MediaRecorder(out.captureStream(30), { mimeType: type, videoBitsPerSecond: 9e6 }); mr.ondataavailable = e => bits.push(e.data);
+  mr.onstop = () => { on = false; const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob(bits, { type: mr.mimeType })), download: 'exeunt-clip.' + (mr.mimeType.includes('mp4') ? 'mp4' : 'webm') }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9e3); $('rec').textContent = 'Record a clip'; $('rec').setAttribute('aria-pressed', false); };
+  mr.start(); $('rec').textContent = 'Stop and save'; $('rec').setAttribute('aria-pressed', true);
+};
+let ringSign;
+function tick(now) {
+  requestAnimationFrame(tick); if (document.hidden) return;
+  if (mode === 'stand') {
+    if (cue) { stand.raise = Math.min(1, (now - cue) / 450); if (now - cue > 950) { cue = null; eng.exit(k, stand.at, now); say(k); } }
+    else if (eng.phase === 'here' || eng.phase === 'entering') stand.raise = Math.max(0, stand.raise - .04);
+    const f = stand.frame(now / 1000); eng.frame(f.src, 1280, 720, f.mask);
+  } else if (video.currentTime !== lastV && eng.phase !== 'gone') {
+    lastV = video.currentTime; const w = video.videoWidth, h = video.videoHeight; small.drawImage(video, 0, 0, 256, 144);
+    const here = eng.phase === 'here', r = vision.run(video, small.canvas, here); eng.frame(video, w, h, r.mask);
+    if (here) { eng.learn(now < emptyUntil, .22); if (now > emptyUntil && $('count').hidden) { const s = readSign(r.hands, w / h), hit = hold.step(s, now); const kk = hold.k; ring.classList.toggle('on', kk >= 0 && hold.p > .05); ring.style.setProperty('--p', hold.p.toFixed(3)); if (kk >= 0 && kk !== ringSign) { ringSign = kk; ring.firstElementChild.replaceChildren(glyphSVG(POWERS[kk].sign)); } if (hit && hit.k >= 0) { ring.classList.remove('on'); go(hit.k, hit.at, entering); } } }
+  }
+  const was = eng.phase, ph = eng.render(now); if (ph === 'gone') { goneAt ||= now; if (now - goneAt > 1100) { goneAt = 0; stand.raise = 0; eng.enter(k, now); say(k, true); } } else goneAt = 0;
+  if (was !== 'here' && ph === 'here') { mark(-1); hold.clear(); tag.textContent = mode === 'cam' ? 'Hold another sign.' : 'Pick another sign, or use your camera.'; }
+}
+const small = Object.assign(document.createElement('canvas'), { width: 256, height: 144 }).getContext('2d', { willReadFrequently: true });
+requestAnimationFrame(tick); window.__ex = { eng, stand, go };
+</script></body></html>

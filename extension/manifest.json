@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Exeunt",
+  "version": "1.0.0",
+  "description": "Twelve hand signs, twelve ways to vanish from a video call. Runs entirely on your computer.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage"],
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_popup": "popup.html", "default_title": "Exeunt" },
+  "content_scripts": [
+    { "matches": ["https://meet.google.com/*", "https://teams.microsoft.com/*", "https://teams.live.com/*"], "js": ["engine.js", "inject.js"], "run_at": "document_start", "world": "MAIN" },
+    { "matches": ["https://meet.google.com/*", "https://teams.microsoft.com/*", "https://teams.live.com/*"], "js": ["content.js"], "run_at": "document_start" }
+  ],
+  "web_accessible_resources": [{ "resources": ["tracker.html"], "matches": ["https://meet.google.com/*", "https://teams.microsoft.com/*", "https://teams.live.com/*"] }],
+  "content_security_policy": { "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" },
+  "cross_origin_embedder_policy": { "value": "require-corp" }
+}

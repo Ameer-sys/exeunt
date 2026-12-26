@@ -38,9 +38,9 @@ footer{padding-block:28px 40px;color:var(--mute);font-size:15px}footer a{color:v
 <div><h2>Install it</h2><ol><li>Download the zip and unpack it somewhere you will keep it.</li><li>Open <code>chrome://extensions</code> and turn on Developer mode.</li><li>Choose Load unpacked and pick the <code>extension</code> folder.</li><li>Join a Google Meet with your camera on. The green Exeunt panel appears top left.</li><li>Step out of frame for two seconds. It saves your empty room, so you vanish without a trace.</li></ol></div></main>
 <section class="facts"><div class="wrap"><div><h2>Nothing is uploaded</h2><p>Face, hand and body tracking run on your own computer, in the browser. The models ship inside the extension, so it works without calling any server. The picture of your empty room is saved only in your browser.</p></div><div><h2>No accidental exits</h2><p>Moves do nothing until you press Arm. Holds have to charge up before they fire, and it disarms itself after 45 seconds.</p></div><div><h2>Every exit is an entrance</h2><p>Each power also runs in reverse. Shift-click one in the panel to arrive in the call with it, or turn off Hang up after to vanish and come back.</p></div></div></section>
 <footer class="wrap">Built by <a href="https://github.com/Ameer-sys">Ishaq (Ameer) Nasiru</a>. The idea of leaving a call with a superpower comes from a <a href="https://www.instagram.com/reel/DhXn3MwsPse/">reel by rajhere.in</a>; the powers, code and artwork here are original. Tracking by MediaPipe (Apache 2.0).</footer>
-<script src="extension/engine.js"></script>
+<script src="extension/engine.js?v=2.1.0"></script>
 <script type="module">
-import { Understudy } from './understudy.js';
+import { Understudy } from './understudy.js?v=2.1.0';
 const { POWERS, K, Engine, Moves, readFace, sound, glyphSVG } = Exeunt, $ = id => document.getElementById(id);
 const stage = $('stage'), tag = $('tag'), ring = $('ring'), stand = new Understudy(), moves = new Moves(), coach = new Understudy();
 let eng, mode = 'stand', video, vision, sfx = true, k = -1, goneAt = 0, cue = null, emptyUntil = 0, lastV = -1, entering = false;
@@ -72,7 +72,7 @@ $('cam').onclick = async () => {
   b.disabled = true; b.textContent = 'Starting camera'; let s;
   try {
     s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' } });
-    b.textContent = 'Loading hand tracking'; vision ||= await new (await import('./extension/vision.js')).Vision().load();
+    b.textContent = 'Loading hand tracking'; vision ||= await new (await import('./extension/vision.js?v=2.1.0')).Vision().load();
     video ||= Object.assign(document.createElement('video'), { muted: true, playsInline: true }); video.srcObject = s; await video.play();
     eng.reset(); eng.w = 0; goneAt = 0; cue = null; stand.rest(); moves.only = -1; moves.clear(); mark(-1); mode = 'cam'; stage.classList.add('mirror'); $('empty').hidden = false; b.textContent = 'Stop camera'; tag.textContent = 'Step out of frame for 2 seconds so I can learn your empty room. You only do this once.';
   } catch (e) { s?.getTracks().forEach(t => t.stop()); b.textContent = 'Use my camera'; tag.textContent = e.name === 'NotAllowedError' ? 'Camera access is blocked. Allow it in the address bar, then try again.' : e.name === 'NotFoundError' ? 'No camera found on this device.' : 'The camera could not start: ' + e.message; }

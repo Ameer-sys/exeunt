@@ -1,6 +1,6 @@
 /* The panel you see in the call, the tracker frame, and the Leave button. */
 (() => {
-let POWERS = null; const KEYS = ['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7','Digit8','Digit9','Digit0','Minus','Equal'], CAPS = '1234567890-='.split('');
+let POWERS = null; const KEYS = [1, 2, 3, 4, 5, 6, 7, 8].map(n => 'Digit' + n), CAPS = KEYS.map(k => k.at(-1));
 const cfg = { on: true, leave: true, sound: false, armed: false }; let live = false, ready = false, disarm, ui;
 const say = (type, more = {}, ports = []) => window.postMessage({ exeunt: 'panel', type, ...more }, location.origin, ports);
 const push = () => { say('cfg', { cfg }); draw(); };
@@ -25,7 +25,7 @@ function leave() {
   const b = icon?.closest('button') || document.querySelector('button[aria-label="Leave call" i], #hangup-button, button[data-tid="hangup-main-btn"], button[data-tid="hangup-button"]');
   if (b) b.click(); else note('Could not find the Leave button. You are off camera, so leave by hand.');
 }
-const arm = on => { cfg.armed = on; clearTimeout(disarm); if (on) { disarm = setTimeout(() => { arm(false); note('Disarmed after 45 seconds.'); }, 45000); note('Hold a sign for about a second.'); } else note(''); push(); };
+const arm = on => { cfg.armed = on; clearTimeout(disarm); if (on) { disarm = setTimeout(() => { arm(false); note('Disarmed after 45 seconds.'); }, 45000); note('Make a move. It charges up, then fires.'); } else note(''); push(); };
 let nt; const note = s => { if (!ui) return; ui.note.textContent = s; ui.note.hidden = !s; clearTimeout(nt); if (s) nt = setTimeout(() => { ui.note.hidden = true; }, 7000); };
 const fire = (k, enter) => { if (!live) return note('Turn your camera on first.'); if (!ready) return note('Still loading the tracker. Try again in a moment.'); say('fire', { k, enter }); };
 
@@ -58,15 +58,15 @@ function panel() {
     .grid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
     .p{display:flex;align-items:center;gap:8px;text-align:left;padding:5px 6px;border-radius:6px;position:relative;overflow:hidden}.p:hover{background:#ffffff1c}
     .p svg{width:28px;height:28px;flex:none;color:#7fe3b4}.p i{position:absolute;inset:auto 0 0 0;height:3px;background:#ffc22e;transform:scaleX(0);transform-origin:left}
-    .row{display:flex;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid #ffffff24;align-items:center;justify-content:space-between}.row button{padding:6px 8px;border-radius:6px;background:#ffffff1c}
-    label{display:flex;gap:6px;align-items:center;cursor:pointer}input{accent-color:#19b377}
+    .row{display:flex;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid #ffffff24;align-items:center;justify-content:space-between}.row{font-size:12px}.row button{white-space:nowrap;padding:6px 8px;border-radius:6px;background:#ffffff1c}a{color:#7fe3b4}
+    label{white-space:nowrap;display:flex;gap:6px;align-items:center;cursor:pointer}input{accent-color:#19b377}
     .note{margin-top:8px;background:#0d1814f2;border-radius:8px;padding:8px 10px}`);
   root.adoptedStyleSheets = [css];
-  const armB = el('button', { className: 'arm', title: 'Alt+Shift+A', onclick: () => arm(!cfg.armed) }), more = el('button', { textContent: 'Exeunt', title: 'Show the signs', onclick: () => { tray.hidden = !tray.hidden; more.setAttribute('aria-expanded', !tray.hidden); } });
+  const armB = el('button', { className: 'arm', title: 'Alt+Shift+A', onclick: () => arm(!cfg.armed) }), more = el('button', { textContent: 'Exeunt', title: 'Show the powers', onclick: () => { tray.hidden = !tray.hidden; more.setAttribute('aria-expanded', !tray.hidden); } });
   const cards = POWERS.map((p, k) => { const bar = el('i'), b = el('button', { className: 'p', title: `${p.how}. Alt+Shift+${CAPS[k]}. Shift-click to appear with it instead.`, onclick: e => fire(k, e.shiftKey) }, glyphSVG(p.glyph), el('span', { textContent: p.name }), bar); b.bar = bar; return b; });
   const chk = el('input', { type: 'checkbox', onchange: () => chrome.storage.local.set({ leave: chk.checked }) });
-  const empty = el('button', { textContent: 'Learn my empty room', onclick: () => { let n = 4; const t = () => { if (n) { note(`Step out of frame: ${n--}`); setTimeout(t, 1000); } else { say('empty'); setTimeout(() => note('Got it. Come back in.'), 1100); } }; t(); } });
-  const tray = el('div', { className: 'tray', hidden: true }, el('div', { className: 'grid' }, ...cards), el('div', { className: 'row' }, el('label', {}, chk, 'Hang up after'), empty)), noteE = el('div', { className: 'note', hidden: true, role: 'status' });
+  const empty = el('button', { textContent: 'Learn empty room', onclick: () => { let n = 4; const t = () => { if (n) { note(`Step out of frame: ${n--}`); setTimeout(t, 1000); } else { say('empty'); setTimeout(() => note('Got it. Come back in.'), 1100); } }; t(); } });
+  const tray = el('div', { className: 'tray', hidden: true }, el('div', { className: 'grid' }, ...cards), el('div', { className: 'row' }, el('label', {}, chk, 'Hang up after'), empty, el('a', { href: 'https://ameer-sys.github.io/exeunt/', target: '_blank', rel: 'noopener', textContent: 'Practice' }))), noteE = el('div', { className: 'note', hidden: true, role: 'status' });
   root.append(el('div', { className: 'box' }, el('div', { className: 'bar' }, more, armB), noteE, tray)); (document.body || document.documentElement).append(host);
   ui = { host, armB, cards, chk, note: noteE }; draw();
 }

@@ -5,7 +5,7 @@ addEventListener('message', e => {
   const port = e.ports[0]; let vision, failed;
   const ready = new Vision().load().then(v => { vision = v; port.postMessage({ ready: true }); }, err => { failed = String(err); port.postMessage({ failed }); });
   port.onmessage = async ({ data: { id, big, small } }) => {
-    await ready; let out = { hands: [], mask: null };
+    await ready; let out = { hands: [], face: null, mask: null };
     try { if (vision) out = vision.run(big, small, !!big); } catch (err) { out.error = String(err); }
     big?.close(); small?.close(); port.postMessage({ id, ...out }, out.mask ? [out.mask.data.buffer] : []);
   };

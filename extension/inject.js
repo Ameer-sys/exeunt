@@ -1,18 +1,18 @@
 /* Runs inside the meeting page. Hands the page a camera track that we can draw on. */
 (() => {
 if (window.__exeunt) return; window.__exeunt = true;
-const { POWERS, Engine, Hold, readSign, sound, glyph } = Exeunt;
+const { POWERS, K, Engine, Moves, readFace, sound, glyph } = Exeunt;
 const cfg = { on: true, armed: false, leave: true, sound: false };
-const hold = new Hold(800); let port = null, ready = false, cam = null, lastTell = '';
+const moves = new Moves(); let port = null, ready = false, cam = null, lastTell = '';
 const tell = (type, more = {}) => window.postMessage({ exeunt: 'page', type, ...more }, location.origin);
 
 window.addEventListener('message', e => {
   if (e.source !== window || !e.data || e.data.exeunt !== 'panel') return; const m = e.data;
   if (m.type === 'port') { port = e.ports[0]; port.onmessage = onTracked; }
-  if (m.type === 'cfg') { Object.assign(cfg, m.cfg); if (!cfg.armed) hold.clear(); }
+  if (m.type === 'cfg') { Object.assign(cfg, m.cfg); if (!cfg.armed) { moves.clear(); if (cam?.eng?.phase === 'charge') cam.eng.reset(); } }
   if (m.type === 'fire') cam?.fire(m.k, null, m.enter);
   if (m.type === 'empty') cam && (cam.emptyUntil = performance.now() + 900);
-  if (m.type === 'hello') { tell('powers', { powers: POWERS.map(({ name, how, sign }) => ({ name, how, glyph: glyph(sign) })) }); tell('camera', { live: !!cam }); }
+  if (m.type === 'hello') { tell('powers', { powers: POWERS.map(({ name, how }, i) => ({ name, how, glyph: glyph(i) })) }); tell('camera', { live: !!cam }); }
 });
 function onTracked({ data }) {
   if (data.ready) { ready = true; tell('ready'); return; }
@@ -49,10 +49,10 @@ class Camera {
   async frame(f) {
     const now = performance.now(), busy = this.eng && this.eng.phase !== 'here';
     if (this.pend && now - this.sent > 4000) this.drop();
-    const gap = busy ? 0 : cfg.armed || now < this.emptyUntil ? 60 : 400;
+    const gap = busy || cfg.armed ? 0 : now < this.emptyUntil ? 60 : 400;
     if (cfg.on && port && ready && !this.pend && now - this.sent >= gap && this.eng?.phase !== 'gone') {
       const w = f.displayWidth, h = f.displayHeight, id = ++this.id; this.sent = now;
-      const [bmp, small, big] = await Promise.all([createImageBitmap(f), createImageBitmap(f, { resizeWidth: 256, resizeHeight: 144 }), !busy && cfg.armed ? createImageBitmap(f, { resizeWidth: 640, resizeHeight: Math.round(640 * h / w) }) : null]);
+      const [bmp, small, big] = await Promise.all([createImageBitmap(f), createImageBitmap(f, { resizeWidth: 256, resizeHeight: 144 }), cfg.armed || (busy && this.k === K.beam) ? createImageBitmap(f, { resizeWidth: 640, resizeHeight: Math.round(640 * h / w) }) : null]);
       this.pend = { id, bmp, w, h }; port.postMessage({ id, small, big }, big ? [small, big] : [small]);
     }
     if (!busy) return f;
@@ -60,9 +60,9 @@ class Camera {
     if (phase === 'gone' && !this.goneAt) { this.goneAt = now; }
     if (this.goneAt && now - this.goneAt > 1000 && !this.after) {
       this.after = true;
-      if (cfg.leave) tell('leave'); else { const k = this.k; if (cfg.sound) sound(k, true); this.eng.enter(k, now); this.goneAt = 0; }
+      if (cfg.leave) tell('leave'); else { const k = this.k; if (cfg.sound) sound(k, true); this.eng.enter(k, now, true); this.goneAt = 0; }
     }
-    if (phase === 'here') { this.goneAt = 0; this.after = false; tell('back'); return f; }
+    if (phase === 'here') { this.goneAt = 0; this.after = false; return f; }
     const out = new VideoFrame(this.eng.canvas, { timestamp: f.timestamp, duration: f.duration ?? undefined, alpha: 'discard' }); f.close(); return out;
   }
   tracked(d) {
@@ -70,14 +70,17 @@ class Camera {
     try {
       if (d.mask) { this.eng ||= new Engine(new OffscreenCanvas(16, 16)); this.eng.frame(p.bmp, p.w, p.h, d.mask); if (performance.now() < this.emptyUntil) this.eng.learn(true); else this.eng.learn(false, .3); }
     } finally { p.bmp.close(); }
-    if (!cfg.armed || this.eng?.phase !== 'here') return;
-    const hit = hold.step(readSign(d.hands || [], p.w / p.h), performance.now());
-    const s = hold.k + ':' + Math.round(hold.p * 20); if (s !== lastTell) { lastTell = s; tell('hold', { k: hold.k, p: hold.p }); }
-    if (hit) this.fire(hit.k, hit.at);
+    const e = this.eng, asp = p.w / p.h, face = readFace(d.face, asp); if (!e) return;
+    if (e.phase === 'leaving' && this.k === K.beam && face) e.follow({ eyes: face.eyes, look: face.look }); // the beams go where you look
+    if (!cfg.armed || (e.phase !== 'here' && e.phase !== 'charge')) return;
+    const m = moves.step(d.hands || [], face, asp, performance.now());
+    const s = m.k + ':' + Math.round(m.c * 20); if (s !== lastTell) { lastTell = s; tell('hold', { k: m.k, p: m.c }); }
+    if (m.fire) return this.fire(m.k, m.live);
+    e.charge(m.k, m.c); if (m.k >= 0 && m.live) e.follow(m.live);
   }
-  fire(k, at, enter) {
+  fire(k, live, enter) {
     if (!this.eng || !POWERS[k]) return tell('notready'); const now = performance.now(); this.k = k;
-    if (enter ? this.eng.enter(k, now) : this.eng.exit(k, at, now)) { this.goneAt = 0; this.after = false; cfg.armed = false; hold.clear(); if (cfg.sound) sound(k, enter); tell('fired', { k, enter: !!enter }); }
+    if (enter ? this.eng.enter(k, now) : this.eng.exit(k, now, live)) { this.goneAt = 0; this.after = false; cfg.armed = false; moves.clear(); if (cfg.sound) sound(k, enter); tell('fired', { k, enter: !!enter }); }
   }
 }
 const real = MediaDevices.prototype.getUserMedia;

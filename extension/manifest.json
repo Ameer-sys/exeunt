@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Exeunt",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Eight superpowers for your video calls, fired by your face and hands. Runs entirely on your computer.",
   "minimum_chrome_version": "116",
   "permissions": ["storage"],

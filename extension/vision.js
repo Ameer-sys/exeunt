@@ -11,8 +11,10 @@ export class Vision {
     this.seg = await make(ImageSegmenter, 'selfie_segmentation_landscape.tflite', { outputConfidenceMasks: true, outputCategoryMask: false });
     this.hands = await make(HandLandmarker, 'hand_landmarker.task', { numHands: 2, minHandDetectionConfidence: .55, minTrackingConfidence: .5 });
     this.face = await make(FaceLandmarker, 'face_landmarker.task', { numFaces: 1 });
-    this.last = 0; return this;
+    this.last = 0; this.filler = new Worker(new URL('./inpaint.js', import.meta.url)); return this;
   }
+  /** Works out the hidden part of the room in the background. Resolves with a map for Engine.setMap. */
+  fill(job) { return new Promise(ok => { this.filler.onmessage = e => ok(e.data); this.filler.onerror = () => ok(null); this.filler.postMessage(job); }); }
   /** big: frame for the hands, small: 256x144 copy for the person mask */
   run(big, small, track) {
     const ts = this.last = Math.max(this.last + 1, Math.round(performance.now())); const out = { hands: [], face: null, mask: null };

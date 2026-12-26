@@ -19,7 +19,7 @@ const GX = 11, GY = 7;
 
 const COMMON = `#version 300 es
 precision highp float; precision highp int;
-uniform sampler2D uCam,uMask,uPlate; uniform vec2 uRes,uO; uniform vec4 uBox; uniform float uT,uDur; uniform int uK; uniform ivec2 uGrid; uniform float uC,uW,uDir,uX,uPass; uniform vec4 uEye,uH; uniform vec2 uLook; uniform vec4 uS[3]; uniform float uSt[3];
+uniform sampler2D uCam,uMask,uPlate; uniform vec2 uRes,uO; uniform vec4 uBox; uniform float uT,uDur; uniform int uK; uniform ivec2 uGrid; uniform float uC,uW,uDir,uX,uPass,uSoftOn; uniform sampler2D uSoft; uniform vec4 uEye,uH; uniform vec2 uLook; uniform vec4 uS[3]; uniform float uSt[3];
 #define PI 3.14159265
 float h1(float n){return fract(sin(n*127.1)*43758.5453);}
 float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -30,14 +30,14 @@ float asp(){return uRes.x/uRes.y;}
 float msk(vec2 u){if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return 0.;return smoothstep(.3,.72,textureLod(uMask,u,0.).r);}
 vec3 cam(vec2 u){return textureLod(uCam,clamp(u,0.,1.),0.).rgb;}
 vec4 per(vec2 u){return vec4(cam(u),msk(u));}
-vec3 plate(vec2 u){u=clamp(u,0.,1.);vec4 a=textureLod(uPlate,u,0.);for(int l=1;l<12;l++){if(a.a>.97)break;a+=(1.-a.a)*textureLod(uPlate,u,float(l));}vec3 r=a.a<.02?cam(u):a.rgb/a.a;return uK>=0&&uT<.15?mix(cam(u),r,smoothstep(0.,.15,uT)):r;}
+vec3 plate(vec2 u){u=clamp(u,0.,1.);vec3 r=textureLod(uPlate,u,0.).rgb;if(uSoftOn>.5)r=mix(r,textureLod(uSoft,u,0.).rgb,smoothstep(.0,.42,uT));return uK>=0&&uT<.30?mix(cam(u),r,smoothstep(0.,.30,uT)):r;}
 float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}
 vec2 bq(vec2 u){return (u-uBox.xy)/max(uBox.zw-uBox.xy,vec2(.05));}
 vec2 A(vec2 u){return vec2(u.x*asp(),u.y);}
 vec2 hm(){return (A(uH.xy)+A(uH.zw))*.5;}
 // when does this bit of the body let go? (seconds)
 float rel(vec2 u){vec2 p=A(u),q=bq(u);
- if(uK==${K.beam})return 1.35+length(p-(A(uEye.xy)+A(uEye.zw))*.5)*.85+(fbm(p*8.)-.5)*.5;
+ if(uK==${K.beam})return min(2.0,1.25+length(p-(A(uEye.xy)+A(uEye.zw))*.5)*.62+(fbm(p*8.)-.5)*.4);
  if(uK==${K.nova})return .42+length(p-hm())*.55+(fbm(p*9.)-.5)*.22;
  if(uK==${K.quake})return 1.25+(1.-q.y)*.55+(fbm(p*7.)-.5)*.6;
  if(uK==${K.ink})return .75+fbm(p*vec2(9.,4.))*1.2+(q.y-.5)*.35;
@@ -65,27 +65,27 @@ void main(){
  vec3 bg=plate(uv);vec4 P=per(uv);vec3 c=bg,g=vec3(0);float outA=1.;
  if(uK<0){c=uT<0.?cam(uv):bg;}
  else if(uK==${K.beam}){
-  vec2 e1=A(uEye.xy),e2=A(uEye.zw),em=(e1+e2)*.5;float s=C*.22*(1.-step(.001,t))+step(.001,t)*(.22+1.0*smoothstep(0.,.3,t))*(1.-smoothstep(2.15,2.65,t));
+  vec2 e1=A(uEye.xy),e2=A(uEye.zw),em=(e1+e2)*.5;float s=C*.22*(1.-step(.001,t))+step(.001,t)*(.22+.72*smoothstep(0.,.3,t))*(1.-smoothstep(2.15,2.65,t));
   float q=t-rel(uv);float al=P.a*(1.-smoothstep(-.03,.03,q));float ov=smoothstep(-.75,0.,q);vec3 pc=mix(P.rgb,vec3(.80,1.,.96)*(.7+lum(P.rgb)),ov*.9);c=mix(bg,pc,al);
-  vec3 b=beam(p,e1,uLook,s)+beam(p,e2,uLook,s);float hit=exp(-length(p-em)*2.2);c*=1.-.30*min(s,1.)*(1.-hit);g+=b+vec3(.4,1.,.9)*exp(-abs(q)*22.)*P.a*1.3*step(.001,t);
+  vec3 b=beam(p,e1,uLook,s)+beam(p,e2,uLook,s);float hit=exp(-length(p-em)*2.2);c*=1.-.30*min(s,1.)*(1.-hit);g+=b+vec3(.4,1.,.9)*exp(-abs(q)*22.)*P.a*.7*step(.001,t);
   g+=vec3(.55,1.,.95)*exp(-abs(p.y-em.y)*150.)*exp(-abs(p.x-em.x)*2.6)*s*.55;c+=g*.75+vec3(.10,.24,.22)*s*exp(-length(p-em-uLook*.6)*1.6);
  }
  else if(uK==${K.lift}){
   float sh=(.0025*C*step(t,.0)+.011*exp(-max(0.,t-.42)*5.)*step(.42,t)+.003*smoothstep(0.,.42,t)*step(t,.42));vec2 sk=(vec2(ns(vec2(uW*31.,1.)),ns(vec2(uW*29.,7.)))-.5)*sh*2.;vec2 u=uv+sk;bg=plate(u);
   float v=max(0.,t-.42),off=2.3*v*v+.9*v,sp=(4.6*v+.9)*step(.0001,v)*.02;float sq=.12*smoothstep(0.,.3,t)*(1.-smoothstep(.34,.46,t));float fl=min(uBox.w,1.);vec2 pu=vec2(u.x,fl-(fl-u.y)/(1.-sq));
   vec4 S=vec4(0);for(int i=0;i<9;i++){float f=(float(i)/8.);vec2 x=vec2((pu.x-bc.x/a)*(1.+v*.25)+bc.x/a,pu.y+off+f*sp*1.6);vec4 z=per(x);S+=vec4(z.rgb*z.a,z.a);}S/=9.;c=bg*(1.-S.a)+S.rgb;
-  float col=smoothstep(bw*.42,bw*.06,abs(p.x-bc.x))*step(.0001,v)*exp(-v*2.1);float streak=ns(vec2(p.x*70.,p.y*2.5+t*16.));g+=mix(vec3(1.,.55,.2),vec3(1.,.93,.75),streak)*col*(.25+.9*streak)*smoothstep(-.1,.5,uv.y);
-  vec2 rp=vec2(p.x-bc.x,(uv.y-.97)*3.4);float r=length(rp),R=v*2.6;float wv=exp(-abs(r-R)*13.)*exp(-v*2.)*step(.0001,v);g+=vec3(1.,.72,.42)*wv*1.1;
-  float du=fbm(vec2(p.x*5.-sign(p.x-bc.x)*v*1.5,uv.y*7.+v))*exp(-max(0.,1.-uv.y)*(7.-3.*min(v,1.)))*smoothstep(R+.15,R-.35,abs(p.x-bc.x))*step(.0001,v)*(1.-smoothstep(1.2,1.95,v));c=mix(c,vec3(.80,.74,.67),clamp(du*1.5,0.,.85));
+  float col=smoothstep(bw*.36,0.,abs(p.x-bc.x))*step(.0001,v)*exp(-v*3.6)*.6;float streak=ns(vec2(p.x*70.,p.y*2.5+t*16.));g+=mix(vec3(1.,.55,.2),vec3(1.,.93,.75),streak)*col*(.25+.9*streak)*smoothstep(-.1,.5,uv.y);
+  vec2 rp=vec2(p.x-bc.x,(uv.y-.97)*3.4);float r=length(rp),R=v*2.6;float wv=exp(-abs(r-R)*13.)*exp(-v*3.)*step(.0001,v);g+=vec3(1.,.72,.42)*wv*.7;
+  float du=fbm(vec2(p.x*5.-sign(p.x-bc.x)*v*1.5,uv.y*7.+v))*exp(-max(0.,1.-uv.y)*(7.-3.*min(v,1.)))*smoothstep(R+.15,R-.35,abs(p.x-bc.x))*step(.0001,v)*(1.-smoothstep(.7,1.5,v));c=mix(c,vec3(.80,.74,.67),clamp(du*1.1,0.,.6));
   vec2 f=A(uH.xy);float ch=C*(1.-smoothstep(0.,.5,v));g+=vec3(1.,.62,.25)*(exp(-length(p-f)*13.)*.9+rimm(uv,.004)*.55*(1.-step(.001,t))*smoothstep(1.,.0,length(p-f)))*ch;
   float up=ns(vec2(p.x*46.,uv.y*5.+uW*7.));g+=vec3(1.,.6,.25)*smoothstep(.72,1.,up)*ch*exp(-abs(p.x-bc.x)/bw*3.)*smoothstep(.25,1.,uv.y)*.5;c+=g*.7;
  }
  else if(uK==${K.slip}){
   float D=uDir;c=bg;float wind=smoothstep(.05,.25,t)*(1.-smoothstep(1.,1.8,t));vec3 T[4];T[0]=vec3(1.,.36,.52);T[1]=vec3(1.,.72,.28);T[2]=vec3(.35,.92,.75);T[3]=vec3(.35,.55,1.);
   for(int i=9;i>=0;i--){float d=float(i)*.045;float x=max(0.,t-.16-d);float mv=5.4*x*x+.35*x;float ln=-.05*smoothstep(0.,.14,t)*(1.-smoothstep(.14,.24,t));float sk=(1.-bq(uv).y)*.10*smoothstep(0.,.3,t);vec2 u=vec2(uv.x-D*(mv+ln+sk*smoothstep(.1,.3,t)),uv.y);
-   float st=mv*.10*step(.001,x);vec4 z=vec4(0);for(int j=0;j<4;j++){vec4 w=per(u+vec2(D*st*float(j)/3.,0));z+=vec4(w.rgb*w.a,w.a);}z/=4.;float f=i==0?1.:.62*(1.-float(i)/10.)*step(.001,t-.16-.0)*(1.-smoothstep(.75,1.25,t-d));vec3 col=z.rgb/max(z.a,.01);if(i>0)col=mix(col,T[i%4]*(.35+lum(col)),.72);c=mix(c,col,z.a*f);}
+   float st=mv*.10*step(.001,x);vec4 z=vec4(0);for(int j=0;j<4;j++){vec4 w=per(u+vec2(D*st*float(j)/3.,0));z+=vec4(w.rgb*w.a,w.a);}z/=4.;float f=i==0?1.:.34*(1.-float(i)/10.)*step(.001,t-.16)*(1.-smoothstep(.32,.62,t-d));vec3 col=z.rgb/max(z.a,.01);if(i>0)col=mix(col,T[i%4]*(.35+lum(col)),.72);c=mix(c,col,z.a*f);}
   float head=bc.x/a+D*(5.4*pow(max(0.,t-.16),2.)+.35*max(0.,t-.16));float beh=smoothstep(.0,.16,D*(head-uv.x)-bw/a*.42)*smoothstep(uBox.x-.02,uBox.x+.1,D>0.?uv.x:1.-uv.x+uBox.x-(1.-uBox.z));float row=floor(uv.y*110.);float n=h1(row);float iny=smoothstep(uBox.y-.02,uBox.y+.05,uv.y);
-  float s2=step(.62,n)*smoothstep(.0,.4,fract(uv.x*D*-1.3+n*9.+t*2.))*exp(-pow((fract(uv.y*110.)-.5)*3.2,2.));vec3 lc=T[int(mod(row,4.))];g+=lc*s2*beh*iny*exp(-max(0.,t-.3)*3.)*step(.16,t)*1.15;c+=g*.8;
+  float s2=step(.62,n)*smoothstep(.0,.4,fract(uv.x*D*-1.3+n*9.+t*2.))*exp(-pow((fract(uv.y*110.)-.5)*3.2,2.));vec3 lc=T[int(mod(row,4.))];g+=lc*s2*beh*iny*exp(-max(0.,t-.22)*5.5)*step(.16,t)*.6;c+=g*.8;
  }
  else if(uK==${K.nova}){
   vec2 m=hm();float b=max(0.,t-.34);float R=b*1.75;vec2 v=p-m;float r=length(v)+1e-4;vec2 dir=v/r;float rip=exp(-abs(r-R)*9.)*.05*exp(-b*1.6)*step(.0001,b)-exp(-r*7.)*.02*C*step(t,.34);vec2 u=uv-dir*rip/vec2(a,1.);bg=plate(u);P=per(u);
@@ -94,13 +94,13 @@ void main(){
   g+=mix(vec3(.95,.22,.55),vec3(1.,.93,.85),smoothstep(.75,1.25,n))*pl*step(.001,rad)*1.2+vec3(1.,.38,.55)*exp(-r/max(rad,.001)*.95)*step(.001,rad)*.9;
   if(t<.34&&C>.15){g+=vec3(1.,.6,.75)*(bolt(p,m,A(uH.xy),floor(uW*17.),1.)+bolt(p,m,A(uH.zw),floor(uW*17.)+5.,1.))*C*.75;}
   g+=rimm(uv,.004)*vec3(1.,.45,.6)*smoothstep(1.1,.1,r)*C*(1.-smoothstep(-.1,.0,q))*.6;
-  float sh=exp(-abs(r-R)*15.)*exp(-b*1.5)*step(.0001,b);g+=mix(vec3(1.,.3,.55),vec3(1.,.85,.6),sh)*sh*1.3;g+=vec3(1.,.90,.82)*exp(-r*2.2)*exp(-b*5.)*step(.0001,b)*1.9;g+=vec3(1.,.42,.6)*exp(-abs(q)*24.)*P.a*step(.0001,b)*1.3;
-  float ray=pow(ns(vec2(atan(v.y,v.x)*7.,3.)),3.);g+=vec3(1.,.55,.6)*ray*exp(-r*1.4)*exp(-b*3.2)*step(.0001,b)*1.4;c+=g*.75;
+  float sh=exp(-abs(r-R)*15.)*exp(-b*1.5)*step(.0001,b);g+=mix(vec3(1.,.3,.55),vec3(1.,.85,.6),sh)*sh*.85;g+=vec3(1.,.90,.82)*exp(-r*2.2)*exp(-b*6.)*step(.0001,b)*1.2;g+=vec3(1.,.42,.6)*exp(-abs(q)*24.)*P.a*step(.0001,b)*1.3;
+  float ray=pow(ns(vec2(atan(v.y,v.x)*7.,3.)),3.);g+=vec3(1.,.55,.6)*ray*exp(-r*1.4)*exp(-b*5.)*step(.0001,b)*.7;c+=g*.75;
  }
  else if(uK==${K.quake}){
   if(uPass<.5){float vo=fbm(p*3.+uW*.15);c=mix(vec3(.03,.02,.09),vec3(.22,.10,.34),vo)+vec3(1.,.62,.35)*.35*exp(-length(p-bc)*1.7);}
   else{float r=smoothstep(.15,1.7,t);float k=1.-.16*r;vec2 pc=vec2(bc.x/a,.55);vec2 u=pc+(uv-pc-vec2(0,-.20*r-.012*sin(uW*3.)*r))/k;P=per(u);float q=t-rel(u);float al=P.a*(1.-smoothstep(-.04,.04,q));float rm=rimm(u,.004);
-   c=mix(P.rgb,P.rgb*1.1+vec3(.16,.08,.02),r);g+=vec3(1.,.66,.36)*(rm*(.35*C+.8*r)*(1.-smoothstep(-.1,.05,q))+exp(-abs(q)*22.)*P.a*1.2);
+   c=mix(P.rgb,P.rgb*1.1+vec3(.16,.08,.02),r);g+=vec3(1.,.66,.36)*(rm*(.35*C+.8*r)*(1.-smoothstep(-.1,.05,q))+exp(-abs(q)*22.)*P.a*.7);
    vec2 hc=(A(uEye.xy)+A(uEye.zw))*.5;float hr=length(p-hc);float w=pow(.5+.5*sin(hr*46.-uW*13.),8.)*exp(-hr*3.4)*C*(1.-smoothstep(0.,.8,t));g+=vec3(1.,.7,.42)*w*.30;outA=al;c=c*al+g*.6;}
  }
  else if(uK==${K.door}){
@@ -117,7 +117,7 @@ void main(){
   for(int i=4;i>=0;i--){float sd=i%2==0?1.:-1.;float rk=float((i+1)/2);float x=sd*rk*.22*s;float sc=1.-rk*.13*s;float tp=i==0?2.02:(1.92-float(i)*.21);float k=t-tp;float pop=1.+.10*smoothstep(-.14,-.02,k)-1.1*smoothstep(-.02,.09,k);if(i>0&&t<=.001&&C<.01)continue;
    float jit=i>0&&t<=.001?C*.022*sd*rk*(.6+.4*sin(uW*21.+rk*3.)):0.;vec2 cn=vec2(bc.x/a,min(uBox.w,1.));vec2 md=vec2(cn.x+x,bc.y*.5+.5*cn.y);vec2 u=cn+(uv-cn-vec2(x+jit,0))/sc;if(k>-.14){vec2 mm=vec2(cn.x,(uBox.y+cn.y)*.5);u=mm+(u-mm)/max(pop,.02);}
    vec4 Z=per(u);float al=Z.a*step(.03,pop);vec3 z=Z.rgb;if(i>0)z=mix(z,tn[i]*(.18+1.05*lum(z)),.78*(t>.001?1.:1.));if(i>0&&t<=.001)al*=.5*C;c=mix(c,z,al);
-   vec2 pc=vec2((cn.x+x)*a,(uBox.y+cn.y)*.5);float rr=length((p-pc)*vec2(1.,.8));float rg=exp(-abs(rr-max(k,0.)*1.5)*42.)*exp(-max(k,0.)*7.)*step(0.,k);float an=atan(p.y-pc.y,p.x-pc.x);rg*=.35+.65*step(.45,fract(an*14./(2.*PI)));g+=(i==0?vec3(1.):tn[i])*rg*1.5;}
+   vec2 pc=vec2((cn.x+x)*a,(uBox.y+cn.y)*.5);float rr=length((p-pc)*vec2(1.,.8));float rg=exp(-abs(rr-max(k,0.)*1.5)*42.)*exp(-max(k,0.)*7.)*step(0.,k);float an=atan(p.y-pc.y,p.x-pc.x);rg*=.35+.65*step(.45,fract(an*14./(2.*PI)));g+=(i==0?vec3(1.):tn[i])*rg*.8;}
   c+=g*.75;
  }
  else if(uK==${K.ink}){
@@ -125,7 +125,7 @@ void main(){
   for(int i=0;i<3;i++){if(uSt[i]<0.)continue;float ag=uSt[i];vec2 A1=A(uS[i].xy),B1=A(uS[i].zw);s=max(s,stroke(p,A1,B1,ag,.056+.008*float(i),float(i)*3.7+1.));float d=length(p-B1);kk=max(kk,smoothstep(0.,.2,ag*1.5-d+(fbm(p*8.)-.5)*.3)*(.38+.31*float(i)));sh+=normalize(p-B1+1e-4)*exp(-abs(d-ag*1.7)*16.)*.032*exp(-ag*3.);}
   u-=sh/vec2(a,1.);P=per(u);bg=plate(uv-sh/vec2(a,1.));float l=lum(P.rgb);float ed=abs(lum(cam(u+vec2(.0025,0)))-lum(cam(u-vec2(.0025,0))))+abs(lum(cam(u+vec2(0,.004)))-lum(cam(u-vec2(0,.004))));
   float wash=smoothstep(.08,.62,l+(fbm(p*11.)-.5)*.3)-smoothstep(.05,.3,ed)*.8;vec3 ik=mix(vec3(.035,.04,.06),vec3(.93,.92,.88),clamp(wash,0.,1.));float al=P.a*(1.-smoothstep(-.12,.05,t-rel(u)));c=mix(bg,mix(P.rgb,ik,kk),al);
-  float f=1.-smoothstep(1.4,2.3,t+fbm(p*6.)*.6);vec2 sd=floor(p*34.);float spl=0.;for(int i=0;i<3;i++){if(uSt[i]<0.)continue;vec2 B1=A(uS[i].zw);float dd=length((sd+.5)/34.-B1);spl=max(spl,step(.90,h2(sd+float(i)*9.))*step(dd,.26)*step(dd,uSt[i]*2.2)*smoothstep(.34,.26,length(fract(p*34.)-.5)/(.35+h2(sd+4.))));}
+  float f=1.-smoothstep(1.2,1.95,t+fbm(p*6.)*.5);vec2 sd=floor(p*34.);float spl=0.;for(int i=0;i<3;i++){if(uSt[i]<0.)continue;vec2 B1=A(uS[i].zw);float dd=length((sd+.5)/34.-B1);spl=max(spl,step(.90,h2(sd+float(i)*9.))*step(dd,.26)*step(dd,uSt[i]*2.2)*smoothstep(.34,.26,length(fract(p*34.)-.5)/(.35+h2(sd+4.))));}
   c=mix(c,vec3(.03,.035,.055),max(s,spl)*f*.96);
  }
  if(uPass>.5){o0=vec4(c,outA);o1=vec4(g*max(outA,.0)+g*(1.-outA)*.4,0);}else{o0=vec4(c,1.);o1=vec4(g,1.);}
@@ -148,7 +148,7 @@ void main(){ivec2 g=ivec2(gl_VertexID%uGrid.x,gl_VertexID/uGrid.x);vec2 id=vec2(
  if(uK==${K.lift}){k=t-.42-r2.x*.1;if(k<0.||r2.y>.55)return;float an=(r.x-.5)*2.8;float v=.5+1.3*r.y;p=vec2(bc.x+sin(an)*k*v*(1.2-.4*k)+(r2.x-.5)*.3,.98-cos(an)*k*v*.75+k*k*1.35);sz=1.5+5.*r2.x*r2.x;c=r.x>.7?vec3(1.,.72,.38):vec3(.46,.40,.35);gl=r.x>.7?.8:0.;al=1.-smoothstep(.6,1.4,k);}
  else if(uK==${K.nova}&&uT<.34){if(r2.x>.14||uC<.03)return;vec2 m=hm();float f=fract(uW*(.5+r.y)+r.x);float an=r2.y*6.283+uW*1.5;p=m+vec2(cos(an),sin(an))*(1.-f)*(.42+.2*r.x);sz=1.2+1.8*r.y;c=vec3(1.,.6,.72);gl=1.;al=f*uC*.8;}
  else{if(msk(h)<.5)return;float t0=rel(h);k=t-t0;if(k<0.||uT<=0.)return;p=A(h);c=cam(h);
-  if(uK==${K.beam}){if(r2.x>.55)return;vec2 d=normalize(uLook+vec2(.001,-.12));p+=d*k*(.2+1.1*r.y)*(.4+k)+(vec2(ns(p*7.+uW),ns(p*7.-uW+9.))-.5)*.35*k;sz=1.4+2.8*r2.y;c=mix(vec3(1.),vec3(.4,1.,.88),smoothstep(0.,.5,k));gl=.8;al=1.-smoothstep(.3,.6+.7*r.x,k);}
+  if(uK==${K.beam}){if(r2.x>.55)return;vec2 d=normalize(uLook+vec2(.001,-.12));p+=d*k*(.2+1.1*r.y)*(.4+k)+(vec2(ns(p*7.+uW),ns(p*7.-uW+9.))-.5)*.35*k;sz=1.4+2.8*r2.y;c=mix(vec3(1.),vec3(.4,1.,.88),smoothstep(0.,.5,k));gl=.8;al=(1.-smoothstep(.25,.4+.4*r.x,k))*(1.-smoothstep(2.4,2.8,uT));}
   else if(uK==${K.nova}){vec2 d=normalize(p-hm()+.001);p+=d*(1.-exp(-k*3.2))*(.3+.9*r.x)+(vec2(ns(p*8.+uW*2.),ns(p*8.-uW*2.))-.5)*.3*k;sz=1.6+3.2*r2.y;c=mix(vec3(1.,.95,.85),mix(vec3(1.,.35,.5),vec3(.55,.2,.7),r.y),smoothstep(0.,.6,k));gl=.9;al=1.-smoothstep(.35,.7+.8*r.y,k);}
   else if(uK==${K.quake}){float rr=smoothstep(.15,1.7,t0);vec2 pc=vec2(bc.x,.55);p=pc+(p-pc)*(1.-.16*rr)+vec2(0,-.20*rr);p+=vec2(sin(k*3.+r.x*9.)*.07*k,-k*(.15+.55*r.y)-k*k*.2);sz=2.+3.*r2.y;c=mix(c,vec3(1.,.72,.42),smoothstep(0.,.4,k));gl=.7*smoothstep(0.,.4,k);al=1.-smoothstep(.6,1.4,k);}
   else{if(r2.x>.22)return;p+=vec2((r.x-.5)*.05*k,k*k*(.35+.9*r.y));sz=2.+5.*r2.y*r2.y;c=vec3(.04,.045,.07);al=1.-smoothstep(.5,1.1,k);}}
@@ -159,7 +159,26 @@ void main(){vec2 q=gl_PointCoord*2.-1.;float al=vC.a*smoothstep(1.,.45,length(q)
 const POST = `#version 300 es
 precision highp float;in vec2 uv;uniform sampler2D uA,uG;uniform vec2 uRes;out vec4 o;
 void main(){vec3 c=texture(uA,uv).rgb;vec3 b=vec3(0);for(int l=2;l<7;l++){float s=exp2(float(l))*.6;vec2 e=s/uRes;float k=float(l);b+=(textureLod(uG,uv+e*vec2(1,.4),k).rgb+textureLod(uG,uv+e*vec2(-.4,1),k).rgb+textureLod(uG,uv+e*vec2(-1,-.4),k).rgb+textureLod(uG,uv+e*vec2(.4,-1),k).rgb)*.25*(l<4?.55:.8);}
- b*=1.15;c=1.-(1.-clamp(c,0.,1.))*(1.-clamp(b,0.,1.));o=vec4(c,1);}`;
+ b*=.85;c=1.-(1.-clamp(c,0.,1.))*(1.-clamp(b,0.,1.));o=vec4(c,1);}`;
+// builds the finished room: what was seen, plus copied texture where you were
+const COMPOSE = `#version 300 es
+precision highp float;precision highp sampler2D;in vec2 uv;uniform sampler2D uPlate,uMap,uLow;uniform vec3 uGain;uniform float uHas;out vec4 o;
+vec3 pl(vec2 u){vec4 a=textureLod(uPlate,clamp(u,0.,1.),0.);return a.rgb/max(a.a,.004);}
+void main(){vec4 a=textureLod(uPlate,uv,0.);vec3 c=a.rgb/max(a.a,.004);
+ if(uHas>.5){vec2 sz=vec2(textureSize(uMap,0)),g=uv*sz-.5,f=fract(g);ivec2 b=ivec2(floor(g)),mx=ivec2(sz)-1;vec3 s=vec3(0);float hole=0.;
+  for(int j=0;j<2;j++)for(int i=0;i<2;i++){ivec2 q=clamp(b+ivec2(i,j),ivec2(0),mx);vec4 m=texelFetch(uMap,q,0);vec2 wv=mix(1.-f,f,vec2(i,j));float w=wv.x*wv.y;vec2 su=uv+m.xy;vec3 k=pl(su);if(m.z>.5){vec3 want=textureLod(uLow,uv,0.).rgb,have=vec3(0);for(int n=0;n<4;n++)have+=pl(su+(vec2(n&1,n>>1)-.5)/sz*1.2)*.25;k+=clamp(want-have,-.16,.16)*.85;}s+=k*w;hole+=m.z*w;}
+  c=mix(c,s,smoothstep(0.,.6,hole));}
+ else{vec4 z=a;for(int l=1;l<12;l++){if(z.a>.97)break;z+=(1.-z.a)*textureLod(uPlate,uv,float(l));}c=z.rgb/max(z.a,.02);}
+ o=vec4(clamp(c*uGain,0.,1.),1.);}`;
+// no clean room yet: blur everything evenly, so nothing marks where you were
+const BLUR = `#version 300 es
+precision highp float;in vec2 uv;uniform sampler2D uPlate;uniform vec2 uRes;out vec4 o;
+void main(){vec3 s=vec3(0);float w=0.;for(int i=0;i<56;i++){float r=sqrt((float(i)+.5)/56.),a=float(i)*2.39996;vec2 u=uv+vec2(cos(a),sin(a))*r*vec2(uRes.y/uRes.x,1.)*.105;u=abs(u);u=1.-abs(1.-u);float k=exp(-r*r*2.);s+=textureLod(uPlate,u,4.).rgb*k;w+=k;}o=vec4(s/w,1.);}`;
+const SMALL = `#version 300 es
+precision highp float;in vec2 uv;uniform sampler2D uCam,uMask,uPlate;uniform float uWhat;out vec4 o;
+void main(){if(uWhat<.5){float m=0.;for(int i=0;i<12;i++){float a=float(i)*.5236,r=i%2==0?.03:.06;m=max(m,texture(uMask,uv+vec2(cos(a)*r,sin(a)*r*1.6)).r);}m=max(m,texture(uMask,uv).r);vec3 c=vec3(0);for(int i=0;i<4;i++)c+=texture(uCam,uv+(vec2(i&1,i>>1)-.5)*.003).rgb*.25;o=vec4(c,m<.08?1.:0.);}
+ else{vec4 c=vec4(0);float k=1.;for(int i=0;i<4;i++){vec4 z=texture(uPlate,uv+(vec2(i&1,i>>1)-.5)*.003);c+=z*.25;k=min(k,z.a);}o=vec4(c.rgb*(k/max(c.a,.004)),k);}}`;
+const SW = 160, SH = 90;
 const LEARN = `#version 300 es
 precision highp float;in vec2 uv;uniform sampler2D uCam,uMask;uniform float uForce,uRate;out vec4 o;
 void main(){float m=0.;if(uForce<.5){for(int i=0;i<12;i++){float a=float(i)*.5236,r=i%2==0?.022:.045;m=max(m,texture(uMask,uv+vec2(cos(a)*r,sin(a)*r*1.6)).r);}m=max(m,texture(uMask,uv).r);}
@@ -184,19 +203,21 @@ class Engine {
       const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); }
       return { p, u };
     };
-    this.P = { scene: prog(VS, SCENE), mesh: prog(MESHV, MESHF), part: prog(PARTV, PARTF), post: prog(VS, POST), learn: prog(VS, LEARN) };
+    this.P = { scene: prog(VS, SCENE), mesh: prog(MESHV, MESHF), part: prog(PARTV, PARTF), post: prog(VS, POST), learn: prog(VS, LEARN), compose: prog(VS, COMPOSE), small: prog(VS, SMALL), blur: prog(VS, BLUR) };
     this.vao = gl.createVertexArray();
     const tex = (min) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, min], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
-    this.T = { cam: tex(gl.LINEAR), mask: tex(gl.LINEAR), plate: tex(gl.LINEAR_MIPMAP_LINEAR), a: tex(gl.LINEAR), g: tex(gl.LINEAR_MIPMAP_LINEAR) };
-    this.F = { plate: gl.createFramebuffer(), scene: gl.createFramebuffer() }; this.depth = gl.createRenderbuffer();
+    this.T = { cam: tex(gl.LINEAR), mask: tex(gl.LINEAR), plate: tex(gl.LINEAR_MIPMAP_LINEAR), a: tex(gl.LINEAR), g: tex(gl.LINEAR_MIPMAP_LINEAR), done: tex(gl.LINEAR_MIPMAP_LINEAR), soft: tex(gl.LINEAR), map: tex(gl.NEAREST), low: tex(gl.LINEAR), small: tex(gl.LINEAR) };
+    this.F = { plate: gl.createFramebuffer(), scene: gl.createFramebuffer(), done: gl.createFramebuffer(), soft: gl.createFramebuffer(), small: gl.createFramebuffer() }; gl.bindTexture(gl.TEXTURE_2D, this.T.map); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.bindTexture(gl.TEXTURE_2D, this.T.small); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, SW, SH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.bindFramebuffer(gl.FRAMEBUFFER, this.F.small); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.T.small, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); this.depth = gl.createRenderbuffer();
     gl.bindTexture(gl.TEXTURE_2D, this.T.mask); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array([0]));
   }
   size(w, h) {
     if (w === this.w && h === this.h) return;
-    const gl = this.gl; this.w = this.canvas.width = w; this.h = this.canvas.height = h; this.learned = 0;
-    for (const n of ['plate', 'a', 'g']) { gl.bindTexture(gl.TEXTURE_2D, this.T[n]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); }
+    const gl = this.gl; this.w = this.canvas.width = w; this.h = this.canvas.height = h; this.learned = 0; this.clean = this.hasMap = this.met = false; this.gain = [1, 1, 1]; this.away = 0;
+    for (const n of ['plate', 'a', 'g', 'done', 'soft']) { gl.bindTexture(gl.TEXTURE_2D, this.T[n]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.F.plate); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.T.plate, 0); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.F.done); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.T.done, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, this.F.soft); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.T.soft, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.F.scene); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.T.a, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, this.T.g, 0);
     gl.bindRenderbuffer(gl.RENDERBUFFER, this.depth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.depth);
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -207,11 +228,53 @@ class Engine {
     gl.bindTexture(gl.TEXTURE_2D, this.T.cam); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
     if (mask) {
       gl.bindTexture(gl.TEXTURE_2D, this.T.mask); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, mask.w, mask.h, 0, gl.RED, gl.UNSIGNED_BYTE, mask.data);
-      if (this.phase === 'here' || this.phase === 'charge') { const b = boxOf(mask); if (b) this.box = this.learned ? this.box.map((v, i) => v + (b[i] - v) * .4) : b; }
+      if (this.phase === 'here' || this.phase === 'charge') { let top = 0; for (let i = 0; i < mask.data.length; i += 3) if (mask.data[i] > top) top = mask.data[i]; if (top >= 70) this.away = 0; else this.away ||= performance.now(); if (top > 180) this.met = true; const b = boxOf(mask); if (b) this.box = this.learned ? this.box.map((v, i) => v + (b[i] - v) * .4) : b; }
     }
   }
-  /** Fold whatever is not a person into the empty-room plate. force = the room is empty right now. */
+  /** Call after every measured frame. Notices an empty room by itself, and then keeps that clean picture. */
   learn(force = false, rate = .25) {
+    if ((force && this.away) || (this.met && this.away && performance.now() - this.away > 900)) { const first = !this.clean; this.fold(true, 1); this.clean = true; this.hasMap = false; this.gain = [1, 1, 1]; if (first) this.onclean?.(true); return; }
+    if (!this.clean && !this.away) this.fold(false, rate);
+  }
+  small(what) {
+    const gl = this.gl, { p, u } = this.P.small, px = new Uint8Array(SW * SH * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, this.F.small); gl.viewport(0, 0, SW, SH); gl.disable(gl.BLEND); gl.useProgram(p); this.tex(u, 'uCam', 0, 'cam'); this.tex(u, 'uMask', 1, 'mask'); this.tex(u, 'uPlate', 2, 'plate');
+    gl.uniform1f(u.uWhat, what); gl.uniform1f(u.uFlip, 0); gl.bindVertexArray(this.vao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.readPixels(0, 0, SW, SH, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return px;
+  }
+  /** About once a second. Matches the clean room to the current light, drops it if the camera moved. Returns a job for the inpainter, or null. */
+  survey() {
+    if (this.lost || !this.learned || (this.phase !== 'here' && this.phase !== 'charge')) return null; const plate = this.small(1);
+    if (!this.clean) return { w: SW, h: SH, rgba: plate };
+    const cam = this.small(0), A = [0, 0, 0], B = [0, 0, 0]; let n = 0; for (let i = 0; i < cam.length; i += 4) if (cam[i + 3] > 200) { n++; for (let q = 0; q < 3; q++) { A[q] += cam[i + q]; B[q] += plate[i + q]; } }
+    if (n > 600) {
+      const g = A.map((v, q) => Math.max(.5, Math.min(2, (v + 1) / (B[q] + 1)))); let e = 0; for (let i = 0; i < cam.length; i += 4) if (cam[i + 3] > 200) for (let q = 0; q < 3; q++) e += Math.abs(cam[i + q] - Math.min(255, plate[i + q] * g[q]));
+      if (e / n / 3 > 20) { this.clean = false; this.onclean?.(false); const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, this.F.plate); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindFramebuffer(gl.FRAMEBUFFER, null); this.fold(false, 1); return null; }
+      this.gain = this.gain.map((v, q) => v + (g[q] - v) * .6);
+    }
+    return null;
+  }
+  setMap(m) {
+    if (!m?.map || this.clean || this.lost) return; const gl = this.gl; gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.bindTexture(gl.TEXTURE_2D, this.T.map); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, m.w, m.h, 0, gl.RGBA, gl.FLOAT, m.map); gl.bindTexture(gl.TEXTURE_2D, this.T.low); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, m.w, m.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, m.low); this.hasMap = true;
+  }
+  compose() {
+    const gl = this.gl, { p, u } = this.P.compose; gl.bindFramebuffer(gl.FRAMEBUFFER, this.F.done); gl.viewport(0, 0, this.w, this.h); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.useProgram(p); this.tex(u, 'uPlate', 0, 'plate'); this.tex(u, 'uMap', 1, 'map'); this.tex(u, 'uLow', 2, 'low');
+    gl.uniform3f(u.uGain, ...(this.clean ? this.gain : [1, 1, 1])); gl.uniform1f(u.uHas, this.hasMap && !this.clean ? 1 : 0); gl.uniform1f(u.uFlip, 0); gl.bindVertexArray(this.vao); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (!this.clean) { const b = this.P.blur; gl.bindTexture(gl.TEXTURE_2D, this.T.done); gl.generateMipmap(gl.TEXTURE_2D); gl.bindFramebuffer(gl.FRAMEBUFFER, this.F.soft); gl.useProgram(b.p); this.tex(b.u, 'uPlate', 0, 'done'); gl.uniform2f(b.u.uRes, this.w, this.h); gl.uniform1f(b.u.uFlip, 0); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    else { gl.bindTexture(gl.TEXTURE_2D, this.T.done); gl.generateMipmap(gl.TEXTURE_2D); }
+    this.soft = !this.clean; gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+  /** The clean room as a small JPEG, to reuse next time. Resolves null if there is none. */
+  async photo() {
+    if (!this.clean || this.phase !== 'here') return null; this.gain = [1, 1, 1]; this.compose(); this.draw(-1, 1); const c = this.canvas;
+    return c.convertToBlob ? c.convertToBlob({ type: 'image/jpeg', quality: .93 }) : new Promise(ok => c.toBlob(ok, 'image/jpeg', .93));
+  }
+  /** Put a saved room back. survey() throws it away if it no longer matches what the camera sees. */
+  restore(img) {
+    if (this.lost || this.clean || !this.w || img.width !== this.w || img.height !== this.h) return false; const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D, this.T.plate); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D); this.clean = true; this.learned++; this.gain = [1, 1, 1]; this.survey(); this.survey(); return this.clean;
+  }
+  /** Fold whatever is not a person into the empty-room plate. force = the room is empty right now. */
+  fold(force, rate) {
     if (this.lost || !this.w || (this.phase !== 'here' && this.phase !== 'charge')) return; const gl = this.gl, { p, u } = this.P.learn;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.F.plate); gl.viewport(0, 0, this.w, this.h); gl.useProgram(p); this.tex(u, 'uCam', 0, 'cam'); this.tex(u, 'uMask', 1, 'mask');
     gl.uniform1f(u.uForce, force ? 1 : 0); gl.uniform1f(u.uRate, force ? 1 : rate); gl.uniform1f(u.uFlip, 0);
@@ -229,9 +292,9 @@ class Engine {
   charge(k, c) { if (this.phase !== 'here' && this.phase !== 'charge') return; if (c <= .01) { if (this.phase === 'charge') this.reset(); return; } if (this.phase === 'here' || this.k !== k) this.rest(); this.k = k; this.c = Math.min(1, c); this.phase = 'charge'; }
   exit(k, now, live) {
     if (this.phase !== 'here' && this.phase !== 'charge') return false; if (this.phase === 'here') this.rest(); if (live) this.follow(live);
-    this.k = k; this.c = 1; this.phase = 'leaving'; this.t0 = now; this.lead = this.live.strokes.map((s, i) => Math.max(live ? (now - s[4]) / 1000 : 0, 0) || (2 - i) * .12); return true;
+    this.compose(); this.k = k; this.c = 1; this.phase = 'leaving'; this.t0 = now; this.lead = this.live.strokes.map((s, i) => Math.max(live ? (now - s[4]) / 1000 : 0, 0) || (2 - i) * .12); return true;
   }
-  enter(k, now, keep) { if (this.phase === 'leaving' || this.phase === 'entering') return false; if (!keep) this.rest(); this.k = k; this.c = 1; this.phase = 'entering'; this.t0 = now; this.lead ||= [.24, .12, 0]; return true; }
+  enter(k, now, keep) { if (this.phase === 'leaving' || this.phase === 'entering') return false; if (!keep) { this.rest(); this.compose(); } this.k = k; this.c = 1; this.phase = 'entering'; this.t0 = now; this.lead ||= [.24, .12, 0]; return true; }
   reset() { this.phase = 'here'; this.k = -1; this.c = 0; }
   render(now) {
     if (this.lost || !this.w) return this.phase;
@@ -246,7 +309,7 @@ class Engine {
     const seg = new Float32Array(12); L.strokes.slice(0, 3).forEach((s, i) => seg.set(s.slice(0, 4), i * 4));
     gl.bindVertexArray(this.vao); gl.viewport(0, 0, this.w, this.h); gl.bindFramebuffer(gl.FRAMEBUFFER, this.F.scene);
     const use = (n, pass = 0) => {
-      const { p, u } = this.P[n]; gl.useProgram(p); this.tex(u, 'uCam', 0, 'cam'); this.tex(u, 'uMask', 1, 'mask'); this.tex(u, 'uPlate', 2, 'plate');
+      const { p, u } = this.P[n]; gl.useProgram(p); this.tex(u, 'uCam', 0, 'cam'); this.tex(u, 'uMask', 1, 'mask'); this.tex(u, 'uPlate', 2, 'done'); this.tex(u, 'uSoft', 3, 'soft'); gl.uniform1f(u.uSoftOn, this.soft ? 1 : 0);
       gl.uniform2f(u.uRes, this.w, this.h); gl.uniform4f(u.uBox, ...this.box); gl.uniform1f(u.uT, t); gl.uniform1i(u.uK, k); gl.uniform1f(u.uFlip, 1); gl.uniform1f(u.uC, this.c); gl.uniform1f(u.uW, ((this.now || 0) / 1000) % 600); gl.uniform1f(u.uPass, pass);
       gl.uniform4f(u.uEye, ...L.eyes); gl.uniform2f(u.uLook, ...L.look); gl.uniform4f(u.uH, ...L.hands); gl.uniform1f(u.uDir, L.dir); gl.uniform1f(u.uX, L.x); gl.uniform4fv(u['uS[0]'], seg); gl.uniform1fv(u['uSt[0]'], ages.slice(0, 3)); return u;
     };

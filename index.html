@@ -35,8 +35,8 @@ footer{padding-block:28px 40px;color:var(--mute);font-size:15px}footer a{color:v
 </div></section>
 <main class="wrap how"><div><h1>Leave the meeting. Properly.</h1><p>Exeunt is a Chrome extension. It tracks your eyes and hands, so in a video call you can fire beams where you look, punch ink across the screen, or draw a door in the air and leave through it. Then it hangs up for you.</p>
 <p><a class="btn" href="exeunt-extension.zip" download>Download the extension</a><a class="btn alt" href="https://github.com/Ameer-sys/exeunt">Read the code</a></p></div>
-<div><h2>Install it</h2><ol><li>Download the zip and unpack it somewhere you will keep it.</li><li>Open <code>chrome://extensions</code> and turn on Developer mode.</li><li>Choose Load unpacked and pick the <code>extension</code> folder.</li><li>Join a Google Meet with your camera on. The green Exeunt panel appears top left.</li></ol></div></main>
-<section class="facts"><div class="wrap"><div><h2>Nothing is uploaded</h2><p>Face, hand and body tracking run on your own computer, in the browser. The models ship inside the extension, so it works without calling any server.</p></div><div><h2>No accidental exits</h2><p>Moves do nothing until you press Arm. Holds have to charge up before they fire, and it disarms itself after 45 seconds.</p></div><div><h2>Every exit is an entrance</h2><p>Each power also runs in reverse. Shift-click one in the panel to arrive in the call with it, or turn off Hang up after to vanish and come back.</p></div></div></section>
+<div><h2>Install it</h2><ol><li>Download the zip and unpack it somewhere you will keep it.</li><li>Open <code>chrome://extensions</code> and turn on Developer mode.</li><li>Choose Load unpacked and pick the <code>extension</code> folder.</li><li>Join a Google Meet with your camera on. The green Exeunt panel appears top left.</li><li>Step out of frame for two seconds. It saves your empty room, so you vanish without a trace.</li></ol></div></main>
+<section class="facts"><div class="wrap"><div><h2>Nothing is uploaded</h2><p>Face, hand and body tracking run on your own computer, in the browser. The models ship inside the extension, so it works without calling any server. The picture of your empty room is saved only in your browser.</p></div><div><h2>No accidental exits</h2><p>Moves do nothing until you press Arm. Holds have to charge up before they fire, and it disarms itself after 45 seconds.</p></div><div><h2>Every exit is an entrance</h2><p>Each power also runs in reverse. Shift-click one in the panel to arrive in the call with it, or turn off Hang up after to vanish and come back.</p></div></div></section>
 <footer class="wrap">Built by <a href="https://github.com/Ameer-sys">Ishaq (Ameer) Nasiru</a>. The idea of leaving a call with a superpower comes from a <a href="https://www.instagram.com/reel/DhXn3MwsPse/">reel by rajhere.in</a>; the powers, code and artwork here are original. Tracking by MediaPipe (Apache 2.0).</footer>
 <script src="extension/engine.js"></script>
 <script type="module">
@@ -45,7 +45,7 @@ const { POWERS, K, Engine, Moves, readFace, sound, glyphSVG } = Exeunt, $ = id =
 const stage = $('stage'), tag = $('tag'), ring = $('ring'), stand = new Understudy(), moves = new Moves(), coach = new Understudy();
 let eng, mode = 'stand', video, vision, sfx = true, k = -1, goneAt = 0, cue = null, emptyUntil = 0, lastV = -1, entering = false;
 try { eng = new Engine($('view')); } catch (e) { tag.textContent = 'This page needs WebGL2, which this browser does not offer.'; throw e; }
-const blank = new Uint8Array(16), room = () => { eng.frame(stand.room, 1280, 720, { data: blank, w: 4, h: 4 }); eng.learn(true); };
+const blank = new Uint8Array(16), room = () => { eng.frame(stand.room, 1280, 720, { data: blank, w: 4, h: 4 }); eng.away = 1; eng.learn(true); };
 room(); tag.textContent = 'This is the understudy. Pick a power, or use your camera.';
 const cards = POWERS.map((p, i) => { const b = document.createElement('button'), t = document.createElement('span'), s = document.createElement('small'); t.textContent = p.name; s.textContent = p.how; t.append(s); b.append(glyphSVG(i), t); b.onclick = () => mode === 'cam' && !entering ? practice(i) : go(i, null, entering); $('rail').append(b); return b; });
 const mark = i => cards.forEach((c, j) => c.classList.toggle('on', i === j));
@@ -74,11 +74,11 @@ $('cam').onclick = async () => {
     s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' } });
     b.textContent = 'Loading hand tracking'; vision ||= await new (await import('./extension/vision.js')).Vision().load();
     video ||= Object.assign(document.createElement('video'), { muted: true, playsInline: true }); video.srcObject = s; await video.play();
-    eng.reset(); eng.w = 0; goneAt = 0; cue = null; stand.rest(); moves.only = -1; moves.clear(); mark(-1); mode = 'cam'; stage.classList.add('mirror'); $('empty').hidden = false; b.textContent = 'Stop camera'; tag.textContent = 'Every move is live. Pick a power to practice just that one.';
+    eng.reset(); eng.w = 0; goneAt = 0; cue = null; stand.rest(); moves.only = -1; moves.clear(); mark(-1); mode = 'cam'; stage.classList.add('mirror'); $('empty').hidden = false; b.textContent = 'Stop camera'; tag.textContent = 'Step out of frame for 2 seconds so I can learn your empty room. You only do this once.';
   } catch (e) { s?.getTracks().forEach(t => t.stop()); b.textContent = 'Use my camera'; tag.textContent = e.name === 'NotAllowedError' ? 'Camera access is blocked. Allow it in the address bar, then try again.' : e.name === 'NotFoundError' ? 'No camera found on this device.' : 'The camera could not start: ' + e.message; }
   b.disabled = false;
 };
-$('empty').onclick = () => { let n = 4; const c = $('count'), t = () => { if (n) { c.hidden = false; c.textContent = `Step out of frame: ${n--}`; setTimeout(t, 1000); } else { c.hidden = true; emptyUntil = performance.now() + 900; tag.textContent = 'Learning the empty room.'; setTimeout(() => { tag.textContent = 'Got it. Come back in.'; }, 1000); } }; t(); };
+$('empty').onclick = () => { let n = 4; const c = $('count'), t = () => { if (n) { c.hidden = false; c.textContent = `Step out of frame: ${n--}`; setTimeout(t, 1000); } else { c.hidden = true; emptyUntil = performance.now() + 900; tag.textContent = 'Learning the empty room.'; setTimeout(() => { if (!eng.clean) tag.textContent = 'I could still see someone. Step fully out of frame and try again.'; }, 1000); } }; t(); };
 let mr;
 $('rec').onclick = () => {
   if (mr?.state === 'recording') return mr.stop(); if (!window.MediaRecorder) { tag.textContent = 'This browser cannot record.'; return; }
@@ -88,7 +88,16 @@ $('rec').onclick = () => {
   mr.onstop = () => { on = false; const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob(bits, { type: mr.mimeType })), download: 'exeunt-clip.' + (mr.mimeType.includes('mp4') ? 'mp4' : 'webm') }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9e3); $('rec').textContent = 'Record a clip'; $('rec').setAttribute('aria-pressed', false); };
   mr.start(); $('rec').textContent = 'Stop and save'; $('rec').setAttribute('aria-pressed', true);
 };
-let ringSign, fired = 0;
+let ringSign, fired = 0, looked = 0, filling = false, saveT;
+// keeps the picture of the room behind you ready
+function room2(now) { if (now - looked < 1200 || filling || !eng.learned) return; looked = now; const job = eng.survey(); if (job) { filling = true; vision.fill(job).then(m => { filling = false; if (mode === 'cam') eng.setMap(m); }); } }
+eng.onclean = ok => {
+  if (mode !== 'cam') return; clearTimeout(saveT); if (!ok) return; tag.textContent = 'Got your empty room. Come back in, every move is live.';
+  saveT = setTimeout(async () => { const b = await eng.photo(); if (!b) return; const r = new FileReader(); r.onload = () => { try { localStorage.setItem('exeunt-room', r.result); } catch {} }; r.readAsDataURL(b); }, 700);
+};
+let old; try { old = localStorage.getItem('exeunt-room'); } catch {}
+if (old) { const i = new Image(); i.src = old; i.decode().then(() => { saved = i; }, () => {}); }
+let saved = null;
 function tick(now) {
   requestAnimationFrame(tick); if (document.hidden) return;
   if (mode === 'stand') {
@@ -101,10 +110,10 @@ function tick(now) {
     if (eng.phase === 'here' && !cue) stand.rest();
     const f = stand.frame(now / 1000); eng.frame(f.src, 1280, 720, f.mask);
   } else {
-    if (moves.only >= 0) { const T = (now - coachT) % 3000; coach.play(moves.only, Math.min(T, 1900)); coach.look = moves.only === K.beam ? [Math.sin(now / 500) * .7, .05] : [0, 0]; coach.frame(now / 1000); cx.drawImage(coach.c, 0, 0, 320, 180); }
+    room2(now); if (moves.only >= 0) { const T = (now - coachT) % 3000; coach.play(moves.only, Math.min(T, 1900)); coach.look = moves.only === K.beam ? [Math.sin(now / 500) * .7, .05] : [0, 0]; coach.frame(now / 1000); cx.drawImage(coach.c, 0, 0, 320, 180); }
     if (video.currentTime !== lastV && eng.phase !== 'gone') {
       lastV = video.currentTime; const w = video.videoWidth, h = video.videoHeight; small.drawImage(video, 0, 0, 256, 144);
-      const open = eng.phase === 'here' || eng.phase === 'charge', r = vision.run(video, small.canvas, open || (eng.phase === 'leaving' && k === K.beam)), face = readFace(r.face, w / h); eng.frame(video, w, h, r.mask);
+      const open = eng.phase === 'here' || eng.phase === 'charge', r = vision.run(video, small.canvas, open || (eng.phase === 'leaving' && k === K.beam)), face = readFace(r.face, w / h); eng.frame(video, w, h, r.mask); if (saved && open) { if (eng.restore(saved)) tag.textContent = 'Using your saved empty room. Every move is live.'; saved = null; }
       if (eng.phase === 'leaving' && k === K.beam && face) eng.follow({ eyes: face.eyes, look: face.look });
       if (open) {
         eng.learn(now < emptyUntil, .22);
@@ -116,7 +125,7 @@ function tick(now) {
     }
   }
   const was = eng.phase, ph = eng.render(now); if (ph === 'gone') { goneAt ||= now; if (now - goneAt > 1100) { goneAt = 0; stand.rest(); eng.enter(k, now, true); say(k, true); } } else goneAt = 0;
-  if ((was === 'leaving' || was === 'entering') && ph === 'here') { moves.clear(); mark(moves.only); tag.textContent = mode === 'cam' ? (moves.only >= 0 ? POWERS[moves.only].how + '.' : 'Go again.') : 'Pick another power, or use your camera.'; }
+  if ((was === 'leaving' || was === 'entering') && ph === 'here') { moves.clear(); mark(moves.only); tag.textContent = mode === 'cam' ? (moves.only >= 0 ? POWERS[moves.only].how + '.' : eng.clean ? 'Go again.' : 'Step out of frame for 2 seconds for a cleaner vanish.') : 'Pick another power, or use your camera.'; }
 }
 const small = Object.assign(document.createElement('canvas'), { width: 256, height: 144 }).getContext('2d', { willReadFrequently: true });
 requestAnimationFrame(tick); window.__ex = { eng, stand, go };

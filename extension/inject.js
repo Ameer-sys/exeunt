@@ -17,6 +17,8 @@ window.addEventListener('message', e => {
 function onTracked({ data }) {
   if (data.ready) { ready = true; tell('ready'); return; }
   if (data.failed) { tell('failed', { why: data.failed }); return; }
+  if ('map' in data) { if (cam) { cam.filling = false; cam.eng?.setMap(data.map); } return; }
+  if (data.room) { if (cam) cam.saved = data.room; return; }
   cam?.tracked(data);
 }
 
@@ -65,10 +67,20 @@ class Camera {
     if (phase === 'here') { this.goneAt = 0; this.after = false; return f; }
     const out = new VideoFrame(this.eng.canvas, { timestamp: f.timestamp, duration: f.duration ?? undefined, alpha: 'discard' }); f.close(); return out;
   }
+  begin() {
+    const e = this.eng = new Engine(new OffscreenCanvas(16, 16)); let t;
+    e.onclean = ok => { tell('room', { ok }); clearTimeout(t); if (ok) t = setTimeout(async () => { const b = await e.photo(); if (b) port.postMessage({ save: b, cam: this.src.label }); }, 700); };
+    port.postMessage({ load: this.src.label });
+  }
+  /** Keeps the picture of the room behind you ready. */
+  room(now) {
+    const e = this.eng; if (this.saved) { const ok = e.restore(this.saved); this.saved.close(); this.saved = null; if (ok) tell('room', { ok: true, saved: true }); }
+    if (now - (this.looked || 0) < 1200 || this.filling) return; this.looked = now; const job = e.survey(); if (job) { this.filling = true; port.postMessage({ fill: job }, [job.rgba.buffer]); }
+  }
   tracked(d) {
     const p = this.pend; if (!p || p.id !== d.id) return; this.pend = null;
     try {
-      if (d.mask) { this.eng ||= new Engine(new OffscreenCanvas(16, 16)); this.eng.frame(p.bmp, p.w, p.h, d.mask); if (performance.now() < this.emptyUntil) this.eng.learn(true); else this.eng.learn(false, .3); }
+      if (d.mask) { if (!this.eng) this.begin(); this.eng.frame(p.bmp, p.w, p.h, d.mask); if (performance.now() < this.emptyUntil) this.eng.learn(true); else this.eng.learn(false, .3); this.room(performance.now()); }
     } finally { p.bmp.close(); }
     const e = this.eng, asp = p.w / p.h, face = readFace(d.face, asp); if (!e) return;
     if (e.phase === 'leaving' && this.k === K.beam && face) e.follow({ eyes: face.eyes, look: face.look }); // the beams go where you look

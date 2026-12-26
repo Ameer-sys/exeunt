@@ -30,13 +30,14 @@ Every power charges while you hold the move, and also plays in reverse as an ent
 
 Press **Arm** (`Alt+Shift+A`), then make a move. `Alt+Shift+1` to `8` fires a power directly. Shift-click a power to appear with it. To learn the moves, open the live demo, turn on your camera and pick a power: it shows the move and listens for that one only.
 
-For the cleanest exit, press **Learn my empty room** once and step out of frame. Without it, the background behind you is guessed from what the camera has seen.
+**Do this once:** step out of frame for two seconds. Exeunt notices the empty room, saves a picture of it on your computer and uses it in later calls, matched to the current light. If the camera moves, it drops the picture and asks again. Until it has one, the whole background eases into a soft blur as you vanish, so there is no outline of you left behind.
 
 ## How it works
 
 - `inject.js` wraps `getUserMedia`, reads camera frames with `MediaStreamTrackProcessor` and returns a track it can draw on. Frames pass through untouched until a power fires.
 - `tracker.html` is a hidden extension frame that runs MediaPipe face landmarks, hand landmarks and person segmentation, so the meeting page's security policy never blocks it.
 - `engine.js` reads the moves (holds, swipes, punches, a drawn line) and renders the powers in WebGL2: one scene shader, a slab mesh for the room, GPU particles and bloom. Eye, gaze and hand positions feed the shaders live. Each frame is drawn with the mask measured on that same frame, so edges stay tight while you move.
+- `inpaint.js` estimates the hidden part of the room in a worker (multi-scale PatchMatch) until a clean picture exists.
 - Every effect is a function of time only, which is why it can run backwards.
 - The website imports the same engine and tracker files.
 
